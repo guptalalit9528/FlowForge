@@ -1,13 +1,17 @@
 services:
   db:
-    image: postgres:17.12-bookworm
+    mem_limit: 768m
+    pids_limit: 256
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    build: ./backend/docker/postgres
     environment:
       POSTGRES_DB: flowforge
       POSTGRES_PASSWORD: ${FLOWFORGE_POSTGRES_ADMIN_PASSWORD:?Required}
       FLOWFORGE_DB_PASSWORD: ${FLOWFORGE_DB_PASSWORD:?Required}
       FLOWFORGE_MIGRATION_PASSWORD: ${FLOWFORGE_MIGRATION_PASSWORD:?Required}
     volumes:
-      - production-data:/var/lib/postgresql/data
+      - rc2-data:/var/lib/postgresql/data
       - ./backend/docker/postgres/bootstrap.sql:/docker-entrypoint-initdb.d/00-flowforge.sql:ro
     healthcheck:
       test: ["CMD","pg_isready","-h","127.0.0.1","-U","postgres","-d","flowforge"]
@@ -16,6 +20,12 @@ services:
       retries: 20
     networks: [database]
   app:
+    mem_limit: 1024m
+    pids_limit: 256
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: ["/tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777"]
     build: ./backend
     depends_on:
       db:
@@ -51,11 +61,17 @@ services:
       - ./reports/baseline_metrics.csv:/opt/flowforge/research/baseline_metrics.csv:ro
     networks: [database, application]
     healthcheck:
-      test: ["CMD-SHELL","bash -ec 'exec 3<>/dev/tcp/127.0.0.1/8080; printf \"GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n\" >&3; read -r line <&3; [[ \"$$line\" == *\" 200 \"* ]]'"]
+      test: ["CMD","wget","-q","-O","/dev/null","http://127.0.0.1:8080/actuator/health/readiness"]
       interval: 15s
       timeout: 5s
       retries: 15
   web:
+    mem_limit: 128m
+    pids_limit: 256
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: ["/tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777"]
     build: ./frontend
     depends_on:
       app:
@@ -75,4 +91,4 @@ networks:
     internal: true
   edge: {}
 volumes:
-  production-data:
+  rc2-data:

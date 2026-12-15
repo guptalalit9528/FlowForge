@@ -1,6 +1,8 @@
 services:
   db:
-    image: postgres:17.12-bookworm
+    build: ./docker/postgres
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     environment:
       POSTGRES_DB: flowforge_demo
       POSTGRES_PASSWORD: ${FLOWFORGE_POSTGRES_ADMIN_PASSWORD:?Set a database administrator password in .env}
@@ -10,7 +12,7 @@ services:
     ports:
       - "127.0.0.1:${FLOWFORGE_POSTGRES_PORT:-5432}:5432"
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - rc2-local-data:/var/lib/postgresql/data
       - ./docker/postgres/bootstrap.sql:/docker-entrypoint-initdb.d/00-flowforge.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "flowforge_demo"]
@@ -40,4 +42,4 @@ services:
     ports:
       - "127.0.0.1:${FLOWFORGE_HTTP_PORT:-8080}:8080"
 volumes:
-  postgres-data:
+  rc2-local-data:

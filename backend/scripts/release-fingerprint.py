@@ -17,7 +17,7 @@ for folder in folders:
             files.add(entry.relative_to(root).as_posix())
 manifest = "".join(f"{sha256((root / name).read_bytes()).hexdigest()}  {name}\n"
                    for name in sorted(files)).encode("utf-8")
-path = root / "reports/verification/release-candidate/source.sha256"
+path = root / "reports/verification/release-candidate/rc2.sha256"
 if sys.argv[1:] == ["--record"]:
     with path.open("xb") as out:
         out.write(manifest)

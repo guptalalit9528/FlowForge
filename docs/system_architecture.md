@@ -1,4 +1,4 @@
-# FlowForge RC1 system architecture
+# FlowForge RC2 system architecture
 
 ## Architectural style
 

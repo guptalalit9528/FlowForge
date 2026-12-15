@@ -119,12 +119,13 @@ test-results/
 /*_PROGRESS.md
 /TASKS.md
 /reports/*
-!/reports/baseline_metrics.csv
+/reports/baseline_metrics.csv
 !/reports/verification/
 /reports/verification/*
 !/reports/verification/release-candidate/
 /reports/verification/release-candidate/*
 !/reports/verification/release-candidate/source.sha256
+!/reports/verification/release-candidate/rc2.sha256
 !/reports/verification/release-candidate/approval.png
 !/reports/verification/release-candidate/inbox.png
 !/reports/verification/release-candidate/mobile-preview.png

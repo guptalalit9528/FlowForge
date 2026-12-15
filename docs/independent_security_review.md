@@ -1,4 +1,4 @@
-# Independent security review · RC1
+# Independent security review · RC2
 
 **Pending.** Obtain written authorization defining the exact revision, isolated target, test accounts, allowed actions, time window, stop conditions and private reporting contact. Use synthetic records only. Stop on unexpected real data or service disruption.
 

@@ -1,4 +1,4 @@
-# RC1 owner actions · all pending
+# RC2 owner actions · all pending
 
 Keep acceptance records private. Record the owner, date and evidence for each decision. No automated test completes an approval below.
 

@@ -52,6 +52,6 @@ Only IDENTITY_ADMIN manages departments and approves signups. Membership grants 
 
 Selection and previews require REQUESTER. The server derives membership from the active account and checks the workflow again during submission under the existing locks. Preview is advisory. It reserves no assignee, returns no candidate identity and makes no decision. Amount rules and assignment eligibility are evaluated again on submit. The preview version participates in the idempotency hash when supplied. Corrections use the owned returned request. Readiness and directory filters require IDENTITY_ADMIN. Readiness never changes roles or membership. Protected identity operators cannot be disabled or stripped of their role through the business role editor.
 
-## RC1 review limits
+## RC2 review limits
 
 [Automated checks and dependency review](suggested_release_notes.md#verification) cover scoped assignment, role and membership changes, replay, concurrent decisions and revoked sessions. Synthetic provisioning is explicit and local. It grants roles only after assigning membership to newly created fixtures. See [image findings](container_scan.md). Production delivery, independent review and operational acceptance remain pending.

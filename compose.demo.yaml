@@ -28,6 +28,10 @@ services:
         VITE_DEMO_LOGIN: "true"
         VITE_MAILPIT_URL: http://127.0.0.1:${FLOWFORGE_MAIL_PORT:-8025}
   mailpit:
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 192m
+    pids_limit: 128
     image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     networks: [application, edge]
     ports:
