@@ -1,0 +1,20 @@
+erDiagram
+  DEPARTMENT o|--o{ APP_USER : approved_membership
+  DEPARTMENT o|--o{ APP_USER : requested_membership
+  APP_USER o|--o{ DEPARTMENT : created_by_admin
+  APPROVAL_REQUEST ||--o| PURCHASE_DEPARTMENT : snapshots
+  DEPARTMENT ||--o{ PURCHASE_DEPARTMENT : historical_origin
+  DEPARTMENT o|--o{ APPROVAL_TASK : required_scope
+  APP_USER ||--o{ USER_ROLE : has
+  APP_ROLE ||--o{ USER_ROLE : grants
+  WORKFLOW_DEFINITION ||--o{ WORKFLOW_VERSION : versions
+  WORKFLOW_VERSION ||--o{ WORKFLOW_STAGE : contains
+  APP_USER ||--o{ APPROVAL_REQUEST : submits
+  WORKFLOW_VERSION ||--o{ APPROVAL_REQUEST : pinned_by
+  APPROVAL_REQUEST ||--o{ APPROVAL_TASK : creates
+  WORKFLOW_STAGE ||--o{ APPROVAL_TASK : instantiates
+  APP_USER ||--o{ APPROVAL_TASK : assigned_to
+  APPROVAL_TASK ||--o| APPROVAL_DECISION : resolved_by
+  APP_USER ||--o{ APPROVAL_DECISION : makes
+  APP_USER ||--o{ AUDIT_EVENT : performs
+  APPROVAL_REQUEST ||--o{ AUDIT_EVENT : records

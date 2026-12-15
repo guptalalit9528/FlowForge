@@ -1,0 +1,11 @@
+stateDiagram-v2
+  [*] --> DRAFT: save initial purchase payload
+  [*] --> PENDING_APPROVAL: direct submit and pin published version
+  DRAFT --> PENDING_APPROVAL: submit draft and pin published version
+  PENDING_APPROVAL --> PENDING_APPROVAL: approve current stage and open next task
+  PENDING_APPROVAL --> APPROVED: approve final stage
+  PENDING_APPROVAL --> REJECTED: reject with reason
+  PENDING_APPROVAL --> RETURNED_FOR_CORRECTION: return with instructions
+  RETURNED_FOR_CORRECTION --> PENDING_APPROVAL: requester resubmits / same policy version
+  APPROVED --> [*]
+  REJECTED --> [*]

@@ -1,0 +1,19 @@
+* text=auto eol=lf
+*.png binary
+backend/mvnw text eol=lf
+backend/mvnw.cmd text eol=crlf
+*.sh text eol=lf
+
+# Preserve the exact mixed line endings of the frozen RC1 snapshot.
+backend/scripts/release-fingerprint.py -text
+backend/src/main/java/com/flowforge/identity/AccountMail.java -text
+backend/src/main/java/com/flowforge/identity/DepartmentController.java -text
+backend/src/main/java/com/flowforge/identity/DepartmentService.java -text
+backend/src/main/java/com/flowforge/requests/PurchaseOptions.java -text
+backend/src/main/java/com/flowforge/requests/ReadinessController.java -text
+backend/src/main/java/com/flowforge/workflow/DemoDepartments.java -text
+backend/src/main/resources/db/migration/V10__departments.sql -text
+backend/src/test/java/com/flowforge/identity/RegistrationTest.java -text
+compose.smtp.yaml -text
+frontend/src/readiness.tsx -text
+frontend/tests/browser/release-organization.spec.ts -text

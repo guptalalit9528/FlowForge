@@ -1,0 +1,18 @@
+flowchart TD
+  A[Employee submits request] --> B[Validate required fields and duplicate key]
+  B --> C[Snapshot active workflow version]
+  C --> Dept[Pin approved department on initial submission]
+  Dept --> D[Evaluate conditions and resolve role within stage scope]
+  D --> E[Create approval task and audit event]
+  E --> F[Notify assigned approver]
+  F --> G{Approver decision}
+  G -->|Approve| H{More approval stages?}
+  H -->|Yes| D
+  H -->|No| I[Mark request approved]
+  G -->|Reject| J[Mark request rejected with reason]
+  F --> K{SLA due and task open?}
+  K -->|Yes| L[Notify or escalate under configured policy]
+  L --> E
+  I --> M[Notify requester and retain audit history]
+  J --> M
+  M --> N[Report lifecycle and elapsed-time KPIs]

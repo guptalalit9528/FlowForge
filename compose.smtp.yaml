@@ -1,0 +1,6 @@
+# Opt-in outbound connectivity for a production SMTP relay. No inbound ports.
+services:
+  app:
+    networks: [database, application, mail-egress]
+networks:
+  mail-egress: {}

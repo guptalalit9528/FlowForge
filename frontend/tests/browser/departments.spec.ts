@@ -1,0 +1,205 @@
+import {test,expect,type Page} from '@playwright/test';
+import {randomUUID} from 'node:crypto';
+import {mkdir} from 'node:fs/promises';
+import {resolve} from 'node:path';
+
+test('IT and HR routing, review, transfer and reporting',async({browser,request,baseURL})=>{
+  test.setTimeout(150000);
+  const mail=process.env.FLOWFORGE_TEST_MAILPIT;
+  const dir=process.env.FLOWFORGE_DEPARTMENT_SHOTS;
+  const pw=process.env.FLOWFORGE_DEMO_PASSWORD!;
+  test.skip(!dir||!mail||!pw,'Requires disposable department stack');
+  await mkdir(dir!,{recursive:true});
+  const shot=(page:Page,name:string)=>page.screenshot({path:resolve(dir!,name+'.png'),fullPage:true});
+  const policy=await (await request.get('/api/v1/auth/policy')).json();
+  expect(policy.capture).toBe(true);
+  const list=await (await request.get('/api/v1/auth/registration/departments')).json();
+  expect(list.length).toBeGreaterThanOrEqual(10);
+  const option=(code:string)=>list.find((d:{code:string})=>d.code===code);
+  const it=option('DEPT-001'),hr=option('DEPT-002');
+  const unique=randomUUID().slice(0,7);
+  async function signIn(email:string,password=pw){
+    const page=await browser.newPage({baseURL,viewport:{width:1440,height:1000}});
+    page.setDefaultTimeout(15000);
+    await page.goto('/login');
+    await page.getByLabel('Email address').fill(email);
+    await page.getByLabel('Password',{exact:true}).fill(password);
+    const response=page.waitForResponse(r=>r.url().includes('/auth/browser/login'));
+    await page.getByRole('button',{name:'Sign in'}).click();
+    const login=await response;
+    expect(login.status()).toBe(200);
+    const headers={Authorization:'Bearer '+(await login.json()).accessToken};
+    await expect(page.getByRole('heading',{name:/Welcome/})).toBeVisible();
+    const me=await (await request.get('/api/v1/auth/me',{headers})).json();
+    return {page,headers,me};
+  }
+  const admin=await signIn(process.env.FLOWFORGE_BOOTSTRAP_ADMIN_EMAIL!,process.env.FLOWFORGE_BOOTSTRAP_ADMIN_PASSWORD!);
+  await admin.page.goto('/admin/readiness');
+  await expect(admin.page.getByText('Missing managers')).toBeVisible();
+  await expect(admin.page.getByText('Information Technology',{exact:true})).toBeVisible();
+  await shot(admin.page,'readiness');
+  await admin.page.goto('/admin/departments');
+  await expect(admin.page.getByText('Information Technology',{exact:true})).toBeVisible();
+  await shot(admin.page,'departments');
+  await admin.page.getByRole('button',{name:'Create department'}).click();
+  const dialog=admin.page.getByRole('dialog');
+  const code='UNIT-'+unique.toUpperCase();
+  await dialog.getByLabel('Department ID').fill(code);
+  await dialog.getByLabel('Department name').fill('Testing '+unique);
+  await dialog.getByLabel('List on registration').check();
+  await dialog.getByText('Save department').click();
+  await expect(dialog).toBeHidden();
+  await admin.page.getByLabel('Search departments').fill(code);
+  await expect(admin.page.getByText(code,{exact:true})).toBeVisible();
+
+  async function employee(first:string,department:{id:string;code:string;name:string}){
+    const email=first.toLowerCase()+'-'+unique+'@example.invalid';
+    const secret=randomUUID();
+    const page=await browser.newPage({baseURL});
+    await page.goto('/register');
+    const select=page.getByLabel('Department ID');
+    await expect(select.getByRole('option',{name:new RegExp(code)})).toHaveCount(1);
+    expect(await select.evaluate((e:HTMLSelectElement)=>e.validity.valueMissing)).toBe(true);
+    await page.getByLabel('First name').fill(first);
+    await page.getByLabel('Last name').fill('Rao');
+    await page.getByLabel('Email address').fill(email);
+    await select.selectOption(department.id);
+    await page.getByLabel('New password',{exact:true}).fill(secret);
+    await page.getByLabel('Confirm password').fill(secret);
+    if(first==='Asha')await shot(page,'registration');
+    const sent=page.waitForRequest(r=>r.url().endsWith('/auth/register'));
+    await page.getByRole('button',{name:'Create account'}).click();
+    expect((await sent).postDataJSON().departmentId).toBe(department.id);
+    await expect(page.getByRole('status')).toContainText('inbox');
+    let messageId='';
+    await expect.poll(async()=>{
+      const items=await (await request.get(mail+'/api/v1/messages')).json();
+      messageId=items.messages.find((m:{To:{Address:string}[]})=>m.To[0].Address===email)?.ID;
+      return !!messageId;
+    }).toBe(true);
+    const text=(await (await request.get(mail+'/api/v1/message/'+messageId)).json()).Text;
+    await page.goto('/verify-email#'+text.split('/verify-email#')[1].slice(0,43));
+    await page.getByRole('button',{name:'Verify email'}).click();
+    await expect(page.getByRole('status')).toContainText(policy.approval?'administrator':'verified');
+    await page.close();
+    if(policy.approval){
+      await admin.page.goto('/users');
+      await admin.page.getByLabel('Filter by department').selectOption(department.id);
+      await admin.page.getByLabel('Search users').fill(email);
+      await admin.page.getByRole('listitem').filter({hasText:email}).getByRole('link',{name:first+' Rao',exact:true}).click();
+      await expect(admin.page.getByText(/Requested ·/)).toContainText(department.code);
+      await admin.page.getByText('Approve registration').click();
+      await expect(admin.page.getByText('Account updated.')).toBeVisible();
+    }
+    const user=await signIn(email,secret);
+    expect(user.me.roles).toEqual(['REQUESTER']);
+    expect(user.me.department.id).toBe(department.id);
+    await user.page.goto('/profile');
+    await expect(user.page.getByText(/Department ID ·/)).toContainText(department.name);
+    if(first==='Asha')await shot(user.page,'profile');
+    await user.page.goto('/admin/departments');
+    await expect(user.page.getByRole('heading',{name:'Access restricted'})).toBeVisible();
+    return {...user,secret};
+  }
+  async function submit(page:Page,amount:string,title:string) {
+    await page.goto('/requests/new');
+    await expect(page.getByLabel('Workflow code')).toHaveCount(0);
+    await expect(page.locator('.membership-line')).toContainText(amount==='80000'?it.name:hr.name);
+    await page.getByLabel('Request type').selectOption({label:'Department purchase (department approval)'});
+    await page.getByLabel('Amount (INR)').fill(amount);
+    await page.getByLabel('Purpose').fill(title);
+    const draft=amount==='5000';
+    if(draft){
+      await page.getByRole('button',{name:'Save draft'}).click();
+      await page.getByRole('link',{name:'Edit draft'}).click();
+      await page.getByLabel('Purpose').fill(title+' revised');
+      await page.getByRole('button',{name:'Save draft'}).click();
+      await expect(page.getByRole('heading',{name:title+' revised'})).toBeVisible();
+    }
+    const reply=page.waitForResponse(r=>r.url().endsWith(draft?'/submissions':'/requests') && r.request().method()==='POST');
+    await expect(page.locator('.route-preview li')).toHaveCount(amount==='80000'?3:1);
+    if(amount==='80000'){
+      await shot(page,'preview');
+      await page.setViewportSize({width:390,height:844});
+      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      await shot(page,'mobile-preview');
+      await page.setViewportSize({width:1440,height:1000});
+    }
+    await page.getByRole('button',{name:'Submit for approval'}).click();
+    await page.getByRole('dialog').getByRole('button',{name:'Confirm',exact:true}).click();
+    const res=await reply;
+    expect(res.status()).toBe(draft?200:201);
+    await expect(page.getByRole('heading',{name:draft?title+' revised':title})).toBeVisible();
+    return res.json();
+  }
+  const tech=await employee('Asha',it);
+  const people=await employee('Neha',hr);
+  const purchase=await submit(tech.page,'80000','Team workstation');
+  const second=await submit(people.page,'6500','Onboarding supplies');
+  const manager=await signIn('z-it-manager@example.invalid');
+  const human=await signIn('z-hr-manager@example.invalid');
+  const finance=await signIn('finance@example.invalid');
+  const senior=await signIn('senior@example.invalid');
+  const path='/api/v1/requests/'+purchase.requestId;
+  const read=async(suffix:string)=> (await request.get(path+suffix,{headers:tech.headers})).json();
+  const route=await read('/timeline');
+  expect(route.tasks.map((t:{assigneeId:string})=>t.assigneeId)).toEqual([manager.me.id,finance.me.id,senior.me.id]);
+  expect(route.tasks.map((t:{scope:string})=>t.scope)).toEqual(['SAME_DEPARTMENT','ORGANIZATION_WIDE','ORGANIZATION_WIDE']);
+  expect((await request.get(path,{headers:human.headers})).status()).toBe(404);
+  const cross=await request.post('/api/v1/tasks/'+purchase.currentTaskId+'/decisions',{
+    headers:{...human.headers,'Idempotency-Key':randomUUID()},data:{decision:'APPROVE'}});
+  expect(cross.status()).toBe(403);
+  async function approve(page:Page,id:string,title:string){
+    await page.goto('/tasks/'+id);
+    await expect(page.getByRole('heading',{name:title})).toBeVisible();
+    await page.getByRole('button',{name:'Approve',exact:true}).click();
+    await page.getByRole('dialog').getByRole('button',{name:'Confirm',exact:true}).click();
+    await expect(page.getByText('Decision recorded.')).toBeVisible();
+  }
+  await manager.page.goto('/tasks');
+  await expect(manager.page.getByText(/Team workstation/).first()).toBeVisible();
+  await shot(manager.page,'inbox');
+  await approve(human.page,second.currentTaskId,'Onboarding supplies');
+  for(const [n,user] of [manager,finance,senior].entries())await approve(user.page,route.tasks[n].taskId,'Team workstation');
+  await expect(tech.page.locator('.page-heading .badge')).toHaveText('Approved');
+  await tech.page.reload();
+  await expect(tech.page.getByText('Department at submission')).toBeVisible();
+  await expect(tech.page.getByText('Same department')).toBeVisible();
+  await shot(tech.page,'approval');
+  await expect(tech.page.getByText('Request approved',{exact:true})).toBeVisible();
+  await tech.page.goto('/notifications');
+  await expect(tech.page.locator('main').getByText('Purchase approved',{exact:true}).first()).toBeVisible();
+  const history=await read('/revisions');
+  const decisions=(await read('/timeline')).tasks;
+  await admin.page.goto('/users/'+tech.me.id);
+  await admin.page.getByLabel('Department ID').selectOption(hr.id);
+  await admin.page.getByRole('button',{name:'Assign department'}).click();
+  await admin.page.getByRole('dialog').getByText('Confirm',{exact:true}).click();
+  await expect(admin.page.getByText('Account updated.')).toBeVisible();
+  expect((await request.get(path,{headers:tech.headers})).status()).toBe(401);
+  const moved=await signIn(tech.me.email,tech.secret);
+  expect(moved.me.department.id).toBe(hr.id);
+  const after=async(suffix:string)=>(await request.get(path+suffix,{headers:moved.headers})).json();
+  expect((await after('')).request.departmentId).toBe(it.id);
+  expect(await after('/revisions')).toEqual(history);
+  expect((await after('/timeline')).tasks).toEqual(decisions);
+  const third=await submit(moved.page,'5000','Transferred employee');
+  const tasks=await (await request.get('/api/v1/requests/'+third.requestId+'/timeline',{headers:moved.headers})).json();
+  expect(tasks.tasks[0].assigneeId).toBe(human.me.id);
+  const auditor=await signIn('auditor@example.invalid');
+  await auditor.page.goto('/reports');
+  await auditor.page.locator('select[name=departmentId]').selectOption(it.id);
+  const reply=auditor.page.waitForResponse(r=>r.url().includes('/reports/summary?') && r.url().includes(it.id));
+  await auditor.page.getByText('Apply filters').click();
+  expect((await (await reply).json()).approved).toBeGreaterThan(0);
+  await expect(auditor.page.getByText('Department at submission')).toBeVisible();
+  await expect(auditor.page.locator('.recharts-bar-rectangle').first()).toBeAttached();
+  await expect(auditor.page.getByRole('columnheader',{name:'SLA compliance'})).toBeVisible();
+  await shot(auditor.page,'reports');
+  await auditor.page.getByRole('button',{name:'Potential bottlenecks'}).click();
+  await expect(auditor.page.locator('section').filter({hasText:'Potential bottlenecks'}).locator('meter').first()).toBeVisible();
+  await auditor.page.evaluate(()=>window.scrollTo(0,0));
+  await shot(auditor.page,'bottlenecks');
+  const own=await (await request.get('/api/v1/reports/summary?departmentId='+it.id,{headers:people.headers})).json();
+  expect(own.totalSubmitted).toBe(0);
+});

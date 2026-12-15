@@ -1,0 +1,19 @@
+sequenceDiagram
+  actor Requester
+  participant API as Request API
+  participant Svc as Submission Service
+  participant WF as Workflow / Rule Engine
+  participant DB as PostgreSQL
+  Requester->>API: POST request + Idempotency-Key
+  API->>Svc: validate identity and payload
+  Svc->>DB: claim key and resolve active published version
+  Svc->>DB: read approved membership or pinned correction context
+  Svc->>WF: evaluate typed rules and route snapshot
+  Svc->>DB: resolve active role holders by scope and exclude requester
+  Note over Svc,DB: Abort transaction if a required stage has no eligible assignee
+  WF-->>Svc: ordered stages + explanation
+  Svc->>DB: insert request, first task, audit, outbox (one transaction)
+  DB-->>Svc: commit
+  Svc-->>API: request reference and current status
+  API-->>Requester: 201 Created
+  Note over DB: Outbox delivery occurs after commit. Retries are deduplicated.

@@ -1,0 +1,70 @@
+spring:
+  application:
+    name: flowforge
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+      use-big-decimal-for-floats: true
+    datatype:
+      json-node:
+        strip-trailing-bigdecimal-zeroes: false
+  datasource:
+    url: ${FLOWFORGE_DB_URL}
+    username: ${FLOWFORGE_DB_USER}
+    password: ${FLOWFORGE_DB_PASSWORD}
+    hikari:
+      connection-init-sql: SET TIME ZONE 'UTC'
+  flyway:
+    url: ${FLOWFORGE_DB_URL}
+    user: ${FLOWFORGE_MIGRATION_USER}
+    password: ${FLOWFORGE_MIGRATION_PASSWORD}
+    default-schema: flowforge
+    create-schemas: false
+    clean-disabled: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.default_schema: flowforge
+      hibernate.jdbc.time_zone: UTC
+
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  pattern:
+    correlation: '[%X{correlationId:-}] '
+
+flowforge:
+  auth:
+    signing-key: ${FLOWFORGE_JWT_SIGNING_KEY}
+    issuer: ${FLOWFORGE_JWT_ISSUER:urn:flowforge:local}
+    audience: ${FLOWFORGE_JWT_AUDIENCE:flowforge-api}
+    access-ttl: ${FLOWFORGE_ACCESS_TTL:15m}
+    refresh-ttl: ${FLOWFORGE_REFRESH_TTL:7d}
+    allowed-origins: ${FLOWFORGE_CORS_ALLOWED_ORIGINS:}

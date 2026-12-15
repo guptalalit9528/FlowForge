@@ -1,0 +1,18 @@
+sequenceDiagram
+  actor Approver
+  participant API as Task API
+  participant Svc as Decision Service
+  participant DB as PostgreSQL
+  Approver->>API: POST decision + Idempotency-Key
+  API->>Svc: authorize assignee and validate transition
+  Svc->>DB: conditional update OPEN task by id/version
+  alt task update wins
+    Svc->>DB: decision + next task or terminal state + audit + outbox
+    DB-->>Svc: commit
+    Svc-->>API: updated task/request state
+    API-->>Approver: 200 OK
+  else stale or already decided
+    DB-->>Svc: zero rows updated
+    Svc-->>API: conflict
+    API-->>Approver: 409 Conflict
+  end
