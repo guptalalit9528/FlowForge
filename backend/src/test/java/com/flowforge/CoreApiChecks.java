@@ -448,9 +448,13 @@ final class CoreApiChecks implements AutoCloseable {
 
     private void verifyEvaluation(String admin, String auditor, String requester, UUID version) {
         var baselines = check("GET", "/evaluation/historical-baselines", auditor, null, 200);
-        assertThat(baselines.path("evidenceClass").asString()).isEqualTo("HISTORICAL_OBSERVATION");
+        boolean historical = Boolean.getBoolean("flowforge.test.historical");
+        assertThat(baselines.path("evidenceClass").asString())
+                .isEqualTo(historical ? "HISTORICAL_OBSERVATION" : "SYNTHETIC_BENCHMARK");
+        assertThat(baselines.path("sourceFile").asString())
+                .isEqualTo(historical ? "reports/baseline_metrics.csv" : "fixtures/synthetic-baseline.csv");
         assertThat(baselines.path("datasets").valueStream().mapToLong(row -> row.path("cases").asLong()).sum())
-                .isEqualTo(32999);
+                .isEqualTo(historical ? 32999 : 10);
         check("GET", "/evaluation/historical-baselines", requester, null, 403);
         String calculation = "/evaluation/cost-benefit/calculate";
         String hypothetical = """

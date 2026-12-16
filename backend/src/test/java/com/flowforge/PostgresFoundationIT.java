@@ -233,6 +233,8 @@ class PostgresFoundationIT {
         boolean demo = profiles.length != 0;
         return new SpringApplicationBuilder(FlowForgeApplication.class).profiles(profiles).run(
                 "--server.port=0", "--server.address=127.0.0.1", "--debug=false",
+                "--flowforge.evaluation.baseline=" + (Boolean.getBoolean("flowforge.test.historical")
+                        ? "classpath:research/baseline_metrics.csv" : "classpath:fixtures/synthetic-baseline.csv"),
                 "--flowforge.notifications.enabled=false",
                 "--flowforge.notifications.escalation-email=senior@example.invalid",
                 "--flowforge.notifications.escalate-after-due=0s",

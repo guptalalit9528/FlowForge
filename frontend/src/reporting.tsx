@@ -128,8 +128,11 @@ export function Evaluation() {
     record.mutate({...body,requestType:'PURCHASE'});
   }
   return <><Heading title="Research evidence" subtitle="Review historical context and source-referenced experiment observations."/>
-    <section className="panel"><h2>Historical BPI datasets</h2><span className="badge">Historical observation</span>
+    <section className="panel">
       <ErrorMessage error={baseline.error}/>{baseline.isPending ? <Loading/> : baseline.data && <>
+        {baseline.data.evidenceClass === 'SYNTHETIC_BENCHMARK'
+          ? <><h2>Synthetic datasets</h2><span className="badge">Synthetic benchmark</span></>
+          : <><h2>Historical BPI datasets</h2><span className="badge">Historical observation</span></>}
         <p>{baseline.data.definition}</p>{baseline.data.limitations.map((text)=> <p key={text}>{text}</p>)}
         <Rows rows={baseline.data.datasets} columns={ [['dataset','Dataset'],['cases','Cases',count],['events','Events',count],['medianElapsedDays','Median days',count],['p90ElapsedDays','P90 days',(value)=>number(Number(value))],['p95ElapsedDays','P95 days',(value)=>number(Number(value))]] }/>
         <p>Source {baseline.data.sourceFile}</p></>}</section>

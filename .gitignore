@@ -82,6 +82,7 @@ __pycache__/
 *.parquet
 *.xlsx
 *.csv
+!/backend/src/test/resources/fixtures/synthetic-baseline.csv
 *.tsv
 *.jsonl
 *.ndjson
@@ -126,6 +127,7 @@ test-results/
 /reports/verification/release-candidate/*
 !/reports/verification/release-candidate/source.sha256
 !/reports/verification/release-candidate/rc2.sha256
+!/reports/verification/release-candidate/ci.sha256
 !/reports/verification/release-candidate/approval.png
 !/reports/verification/release-candidate/inbox.png
 !/reports/verification/release-candidate/mobile-preview.png

@@ -118,8 +118,9 @@ test('native backend purchase, role scope, workflow, and evaluation', async ({br
   await expect(auditor.getByRole('columnheader',{name:'SLA compliance',exact:true})).toBeVisible();
   await auditor.screenshot({path:resolve(dir,'sla-stage-performance.png'),fullPage:true});
   await auditor.getByRole('navigation').getByText('Research evidence',{exact:true}).click();
-  await expect(auditor.getByText('Historical observation',{exact:true}).first()).toBeVisible();
-  await expect(auditor.getByText('DomesticDeclarations',{exact:true})).toBeVisible();
+  const synthetic = process.env.FLOWFORGE_TEST_SYNTHETIC_BASELINE === 'true';
+  await expect(auditor.getByText(synthetic ? 'Synthetic benchmark' : 'Historical observation',{exact:true}).first()).toBeVisible();
+  await expect(auditor.getByText(synthetic ? 'Synthetic Alpha' : 'DomesticDeclarations',{exact:true})).toBeVisible();
   await auditor.getByRole('navigation').getByText('Cost-benefit calculator',{exact:true}).click();
   await auditor.getByRole('button',{name:'Calculate'}).click();
   await expect(auditor.getByText(/Missing inputs:/)).toBeVisible();

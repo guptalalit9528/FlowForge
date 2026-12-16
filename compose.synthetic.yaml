@@ -1,0 +1,10 @@
+# Explicit test-only override. Compose merges mounts by container target.
+services:
+  app:
+    volumes:
+      - type: bind
+        source: ./backend/src/test/resources/fixtures/synthetic-baseline.csv
+        target: /opt/flowforge/research/baseline_metrics.csv
+        read_only: true
+        bind:
+          create_host_path: false

@@ -1,9 +1,9 @@
 name: Frontend and full-stack smoke
 on:
   push:
-    paths: ['frontend/**', 'backend/**', 'compose.production.yaml', '.github/workflows/frontend.yml']
+    paths: ['frontend/**', 'backend/**', 'compose.production.yaml', 'compose.synthetic.yaml', '.github/workflows/frontend.yml']
   pull_request:
-    paths: ['frontend/**', 'backend/**', 'compose.production.yaml', '.github/workflows/frontend.yml']
+    paths: ['frontend/**', 'backend/**', 'compose.production.yaml', 'compose.synthetic.yaml', '.github/workflows/frontend.yml']
   workflow_dispatch:
 
 permissions:
@@ -43,22 +43,22 @@ jobs:
             echo "$name=${!name}" >> "$GITHUB_ENV"
           done
           docker run --rm hello-world
-          docker compose -f compose.production.yaml -p flowforge-release-ci config --quiet
-          docker compose -f compose.production.yaml -p flowforge-release-ci up --build --wait
-          docker compose -f compose.production.yaml -p flowforge-release-ci ps
+          docker compose -f compose.production.yaml -f compose.synthetic.yaml -p flowforge-release-ci config --quiet
+          docker compose -f compose.production.yaml -f compose.synthetic.yaml -p flowforge-release-ci up --build --wait
+          docker compose -f compose.production.yaml -f compose.synthetic.yaml -p flowforge-release-ci ps
           curl -fsS http://127.0.0.1:8080/healthz
           curl -fsS -o /dev/null -H 'Content-Type: application/json' \
             --data "$(jq -cn '{email:env.FLOWFORGE_BOOTSTRAP_ADMIN_EMAIL,password:env.FLOWFORGE_BOOTSTRAP_ADMIN_PASSWORD}')" \
             http://127.0.0.1:8080/api/v1/auth/login
-          docker compose -f compose.production.yaml -p flowforge-release-ci exec -T db \
+          docker compose -f compose.production.yaml -f compose.synthetic.yaml -p flowforge-release-ci exec -T db \
             psql -U postgres -d flowforge -v ON_ERROR_STOP=1 -Atc \
             "SELECT count(*) FROM flowforge.app_user WHERE email <> 'operator@example.invalid'" | grep -x 0
-          docker compose -f compose.production.yaml -p flowforge-release-ci restart db
-          docker compose -f compose.production.yaml -p flowforge-release-ci up --wait
+          docker compose -f compose.production.yaml -f compose.synthetic.yaml -p flowforge-release-ci restart db
+          docker compose -f compose.production.yaml -f compose.synthetic.yaml -p flowforge-release-ci up --wait
           curl -fsS -o /dev/null -H 'Content-Type: application/json' \
             --data "$(jq -cn '{email:env.FLOWFORGE_BOOTSTRAP_ADMIN_EMAIL,password:env.FLOWFORGE_BOOTSTRAP_ADMIN_PASSWORD}')" \
             http://127.0.0.1:8080/api/v1/auth/login
-          docker compose -f compose.production.yaml -p flowforge-release-ci down
+          docker compose -f compose.production.yaml -f compose.synthetic.yaml -p flowforge-release-ci down
       - name: Start isolated browser fixture through the production gateway
         shell: bash
         run: |
@@ -75,9 +75,10 @@ jobs:
                 FLOWFORGE_DB_URL: jdbc:postgresql://db:5432/flowforge_demo
                 FLOWFORGE_DEMO_PASSWORD: ${FLOWFORGE_DEMO_PASSWORD:?Required}
           YAML
-          docker compose -f compose.production.yaml -f "$RUNNER_TEMP/flowforge-demo.yml" -p flowforge-browser-ci up --build --wait
+          docker compose -f compose.production.yaml -f compose.synthetic.yaml -f "$RUNNER_TEMP/flowforge-demo.yml" -p flowforge-browser-ci up --build --wait
       - working-directory: frontend
         env:
+          FLOWFORGE_TEST_SYNTHETIC_BASELINE: 'true'
           FLOWFORGE_E2E_URL: http://127.0.0.1:8080
         run: npm run test:e2e
       - uses: actions/upload-artifact@v4

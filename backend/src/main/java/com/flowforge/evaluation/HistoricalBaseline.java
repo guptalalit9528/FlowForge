@@ -1,6 +1,8 @@
 package com.flowforge.evaluation;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -28,8 +30,11 @@ class HistoricalBaseline {
 
     Report read() {
         List<Dataset> rows = new ArrayList<>();
-        try (var reader = baseline.getContentAsString(StandardCharsets.UTF_8).lines()) {
-            reader.skip(1).filter(line -> !line.isBlank()).forEach(line -> {
+        boolean synthetic;
+        try (var reader = new BufferedReader(new InputStreamReader(baseline.getInputStream(), StandardCharsets.UTF_8))) {
+            String header = reader.readLine();
+            synthetic = header != null && header.startsWith("synthetic_dataset,");
+            reader.lines().filter(line -> !line.isBlank()).forEach(line -> {
                 String[] value = line.split(",", -1);
                 rows.add(new Dataset(value[0], Long.parseLong(value[1]), Long.parseLong(value[2]),
                         new BigDecimal(value[3]), new BigDecimal(value[4]), new BigDecimal(value[5]),
@@ -38,6 +43,11 @@ class HistoricalBaseline {
             });
         } catch (IOException ex) {
             throw new UncheckedIOException("Historical baseline unavailable.", ex);
+        }
+        if (synthetic) {
+            return new Report(EvidenceClass.SYNTHETIC_BENCHMARK, "fixtures/synthetic-baseline.csv",
+                    "Synthetic test data for checking the reporting interface.",
+                    List.of("These invented values provide no historical or performance evidence."), List.copyOf(rows));
         }
         return new Report(EvidenceClass.HISTORICAL_OBSERVATION, "reports/baseline_metrics.csv",
                 "Calendar days from the first recorded event to the last recorded event in each case.",
