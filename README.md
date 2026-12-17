@@ -83,3 +83,40 @@ The workspace smoke test exercises the public baseline. Additional suites requir
 See the [recorded test results](docs/suggested_release_notes.md#verification), [security review checklist](docs/independent_security_review.md) and [owner actions](docs/release_owner_checklist.md). To repeat the automated checks with Java 21, Docker and Node installed, see the [backend](.github/workflows/backend.yml) and [frontend](.github/workflows/frontend.yml) workflows.
 
 The public fixture is labeled synthetic in the API and UI. It provides no research evidence. Historical event logs describe different processes. They cannot establish a causal improvement, time savings or ROI. No participant outcomes are claimed. Study materials, raw data, licensed papers, credentials and private evidence stay outside the publication set.
+
+## From a spreadsheet to a decision
+
+Email handoffs can separate a decision from the version that was reviewed. FlowForge keeps a purchase, its corrections and its decision trail together. The research question is whether that changes active human effort under equivalent workload and policy.
+
+```mermaid
+flowchart LR
+  Register --> Verify --> Membership[Account and membership checks]
+  Membership --> Login --> Preview[Department and amount preview]
+  Preview --> Submit[Submit and pin version]
+  Submit --> Manager
+  Manager -->|when required| Finance
+  Finance -->|when required| Senior
+  Manager -->|last stage| Approved
+  Finance -->|last stage| Approved
+  Senior --> Approved
+  Manager -->|return| Correction
+  Correction -->|new revision| Manager
+  Finance -->|reject| Rejected
+```
+
+This diagram illustrates selected paths. See the [ER diagram](docs/diagrams/entity_relationship.mmd), [state machine](docs/diagrams/approval_state_machine.mmd) and [API design](docs/api_design.md). The React client uses Vite, TanStack Query and CSS. Spring Security combines short-lived access tokens, rotated refresh sessions and server-side record authorization. The outbox separates committed decisions from notification delivery.
+
+|API under /api/v1|Purpose|
+|---|---|
+|GET /auth/policy|Discover registration policy|
+|POST /requests/preview|Inspect route before submission|
+|POST /requests|Submit an authorized purchase|
+|POST /tasks/{id}/decisions|Act on an assigned task|
+
+For a [five-minute demo](docs/project_demo_script.md) use only the local synthetic setup. The two SYNTHETIC_BENCHMARK aggregates represent ten invented cases. Operational analytics instead summarize activity in the current database. Historical BPI event logs provide elapsed-time context. A future counterbalanced human comparison must measure active work separately.
+
+## Evidence by revision
+
+At 0941fed, [backend](https://github.com/guptalalit9528/FlowForge/actions/runs/49825906209) and [frontend](https://github.com/guptalalit9528/FlowForge/actions/runs/49825906250) passed. Hosted checks passed 32 unit, one PostgreSQL integration, 14 frontend and one browser smoke test. Five additional browser cases required isolated fixtures. All five passed separately, one after a minute-boundary failure and unchanged retry. The proposed [manual browser workflow](.github/workflows/isolated-browser.yml) isolates those cases per runner and requires a pass in each job. Hosted execution of that workflow remains unverified.
+
+The hardened containers restrict privileges and network exposure. Scan findings depend on image, database and package coverage. See the [independent review checklist](docs/independent_security_review.md). No production deployment, external audit or measured labor savings are claimed.

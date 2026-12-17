@@ -1,0 +1,64 @@
+name: Isolated browser verification
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        spec: [accounts, account-policy, departments, department-rules, release-organization]
+    env:
+      SPEC: ${{ matrix.spec }}
+      COMPOSE_PROJECT_NAME: flowforge-check
+      COMPOSE_FILE: compose.production.yaml:compose.demo.yaml:compose.synthetic.yaml
+      FLOWFORGE_WEB_PORT: '18090'
+      FLOWFORGE_MAIL_PORT: '18029'
+      FLOWFORGE_E2E_URL: http://127.0.0.1:18090
+      FLOWFORGE_TEST_MAILPIT: http://127.0.0.1:18029
+      FLOWFORGE_BOOTSTRAP_ADMIN_EMAIL: identity-admin@example.invalid
+      FLOWFORGE_TEST_SYNTHETIC_BASELINE: 'true'
+      DEMO_APPROVAL_REQUIRED: ${{ matrix.spec == 'release-organization' && 'false' || 'true' }}
+      DEMO_AUTO_MEMBERSHIP: ${{ matrix.spec == 'release-organization' && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Create temporary test environment
+        run: |
+          umask 077
+          for key in POSTGRES_ADMIN_PASSWORD DB_PASSWORD MIGRATION_PASSWORD DEMO_PASSWORD BOOTSTRAP_ADMIN_PASSWORD JWT_SIGNING_KEY; do
+            value=$(openssl rand -hex 20)
+            if [[ "$key" == JWT_SIGNING_KEY ]]; then value=$(openssl rand -base64 32); fi
+            echo "::add-mask::$value"
+            echo "FLOWFORGE_$key=$value" >> "$GITHUB_ENV"
+            echo "FLOWFORGE_$key=$value" >> "$RUNNER_TEMP/check.env"
+          done
+          echo "FLOWFORGE_BOOTSTRAP_ADMIN_EMAIL=$FLOWFORGE_BOOTSTRAP_ADMIN_EMAIL" >> "$RUNNER_TEMP/check.env"
+          echo "FLOWFORGE_DEPARTMENT_SHOTS=$RUNNER_TEMP/shots" >> "$GITHUB_ENV"
+          echo "FLOWFORGE_AUTH_SHOTS=$RUNNER_TEMP/auth" >> "$GITHUB_ENV"
+          if [[ "$SPEC" == release-organization ]]; then echo FLOWFORGE_RELEASE_UAT=isolated >> "$GITHUB_ENV"; fi
+      - name: Start private synthetic stack
+        run: docker compose up --build -d --wait
+      - if: matrix.spec == 'release-organization'
+        shell: pwsh
+        run: ./backend/scripts/setup-demo-organization.ps1 -EnableDemo -EnvFile "$env:RUNNER_TEMP/check.env" -Port 18090
+      - name: Require one passing test without retries
+        working-directory: frontend
+        run: |
+          # Keep diagnostics, traces and screenshots off Actions logs and artifacts.
+          result="$RUNNER_TEMP/result.json"
+          npx playwright test "$SPEC.spec.ts" --reporter=json --retries=0 --output="$RUNNER_TEMP/results" > "$result" 2>"$RUNNER_TEMP/browser.log"
+          jq -e '.stats | .expected == 1 and .skipped == 0 and .unexpected == 0 and .flaky == 0' "$result" >/dev/null
+      - if: always()
+        run: docker compose down

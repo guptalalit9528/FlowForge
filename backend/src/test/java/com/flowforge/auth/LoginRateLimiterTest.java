@@ -25,6 +25,18 @@ class LoginRateLimiterTest {
     }
 
     @Test
+    void recipientLimitResetsAtTheNextMinute() {
+        Clock clock = mock(Clock.class);
+        when(clock.millis()).thenReturn(59_999L);
+        var limiter = new LoginRateLimiter(clock, 3);
+        String recipient = "/auth/resend-verification:example@example.invalid";
+        for (int i = 0; i < 3; i++) assertThat(limiter.allow(recipient)).isTrue();
+        assertThat(limiter.allow(recipient)).isFalse();
+        when(clock.millis()).thenReturn(60_000L);
+        assertThat(limiter.allow(recipient)).isTrue();
+    }
+
+    @Test
     void boundsAggregateAttemptsAcrossManySources() {
         Clock clock = mock(Clock.class);
         when(clock.millis()).thenReturn(0L);

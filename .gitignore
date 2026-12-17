@@ -161,5 +161,8 @@ test-results/
 !/docs/security_design.md
 !/docs/suggested_release_notes.md
 !/docs/system_architecture.md
+!/docs/project_demo_script.md
+!/docs/recruiter_demo.md
+!/docs/elevator_pitch.md
 /backend/README.md
 /frontend/README.md

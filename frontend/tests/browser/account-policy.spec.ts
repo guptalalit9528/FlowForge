@@ -97,7 +97,13 @@ test('registration policies, concurrency, replay and session boundaries',async({
   expect((await request.get(root+'me',{headers:active})).status()).toBe(401);
   expect((await request.patch(user+'/status',{headers,data:{enabled:false}})).status()).toBe(200);
   expect((await post('login',{email,password:newPassword})).status()).toBe(401);
-  for(let i=0;i<2;i++) expect((await post('resend-verification',{email})).status()).toBe(204);
+  // The earlier resend belongs to an unknown minute after the intervening work.
+  // Start a new server minute and check the entire quota without retrying a request.
+  test.setTimeout(200_000);
+  const serverTime = Date.parse((await request.get(root+'policy')).headers()['date']);
+  expect(Number.isFinite(serverTime)).toBe(true);
+  await new Promise(resolve => setTimeout(resolve, 61_000 - serverTime % 60_000));
+  for(let i=0;i<3;i++) expect((await post('resend-verification',{email})).status()).toBe(204);
   expect((await post('resend-verification',{email})).status()).toBe(429);
   const rejected='reject-'+randomUUID().slice(0,10)+'@example.invalid';
   expect((await post('register',{...form,email:rejected})).status()).toBe(200);
